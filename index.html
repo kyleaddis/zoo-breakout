@@ -170,7 +170,7 @@ body.touch .keys { display: none; }
     </div>
     <div class="row" style="align-items:center">
       <button class="btn go" id="startBtn">Start the escape</button>
-      <p class="small" style="flex:1 1 260px">Move with WASD, the arrow keys, or by clicking the ground. Jump with Space. Talk with E. On a tablet, tap the ground or use the stick and the Jump button.</p>
+      <p class="small" style="flex:1 1 260px">Move with WASD, the arrow keys, or by clicking the ground. Jump with Space. Talk with E. On a tablet, tap the ground or use the stick and the Jump button. Watch out for the keepers: stay out of their yellow lookout zones!</p>
     </div>
   </div>
 </div>
@@ -261,6 +261,8 @@ const sfx = {
   bonk: () => beep(130, .15, 'square', .07),
   crack: () => { beep(900, .08, 'square', .06); beep(300, .25, 'sawtooth', .07, .05, -200); },
   flap: () => beep(240, .08, 'triangle', .05, 0, 120),
+  whistle: () => { beep(2100, .12, 'square', .045); beep(2300, .22, 'square', .045, .16); },
+  phew: () => { beep(520, .12, 'triangle', .07); beep(390, .18, 'triangle', .07, .1); },
 };
 
 /* ---------- renderer ---------- */
@@ -605,6 +607,139 @@ function animateRig(ent, dt, moving, rate = 1) {
   if (r.wings) { const f = r.flap ? Math.sin(time * 18) * .9 : 0; r.wings[0].rotation.z = -.05 - f; r.wings[1].rotation.z = .05 + f; }
 }
 
+
+/* ---------- keepers (guards) ---------- */
+function makeKeeper(kind) {
+  const C = {
+    zoo: { shirt: '#4F8A45', pants: '#B79560', hat: '#E0C98F', band: '#6B4A2E', skin: '#F1C29A', hair: '#6B4A2E' },
+    ice: { shirt: '#3C7FC4', pants: '#2B3A55', hat: '#E2553B', band: '#FFFFFF', skin: '#F3CDB0', hair: '#C9852E' },
+    farm: { shirt: '#C0453A', pants: '#3D5A8C', hat: '#E3C065', band: '#B23A32', skin: '#D9A27E', hair: '#5B3B22' },
+  }[kind];
+  const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
+  const rig = { legs: [], body, tail: null, neck: null, wings: null, eyes: [], phase: rand(0, 6), amp: .6, blend: 0, blink: 2, waddle: 0, flap: false };
+  const limb = (x, y, len, r, c, endC, endZ, tilt = 0) => {
+    const p = new THREE.Group(); p.position.set(x, y, 0); p.rotation.z = tilt; body.add(p);
+    add(p, geo.c, c, [0, -len / 2, 0], [r, len, r]);
+    add(p, geo.s, endC, [0, -len, endZ], [r * 1.25, r * .9, r * 1.6]);
+    return p;
+  };
+  const legL = limb(-.15, .88, .8, .11, C.pants, '#3B2A1A', .06), legR = limb(.15, .88, .8, .11, C.pants, '#3B2A1A', .06);
+  add(body, geo.c, C.shirt, [0, 1.22, 0], [.3, .72, .24]);
+  add(body, geo.s, C.shirt, [0, 1.57, 0], [.31, .13, .25]);
+  add(body, geo.c, '#3B2A1A', [0, .93, 0], [.31, .08, .25]);
+  add(body, geo.b, '#F2C230', [0, .93, .24], [.1, .07, .03]);
+  if (kind === 'zoo') { add(body, geo.b, '#3B2A1A', [.13, 1.4, .23], [.12, .14, .03]); add(body, geo.b, '#FFFFFF', [.13, 1.42, .245], [.08, .05, .01]); }
+  if (kind === 'ice') add(body, geo.c, '#FFFFFF', [0, 1.6, 0], [.26, .1, .22]);
+  if (kind === 'farm') for (const k of [-1, 1]) add(body, geo.b, C.pants, [k * .13, 1.32, .2], [.06, .5, .05]);
+  const armL = limb(-.39, 1.53, .62, .075, C.shirt, C.skin, 0, -.12), armR = limb(.39, 1.53, .62, .075, C.shirt, C.skin, 0, .12);
+  rig.legs.push(legL, legR, armL, armR);
+  const h = new THREE.Group(); h.position.set(0, 1.88, 0); body.add(h);
+  add(h, geo.c, C.skin, [0, -.17, 0], [.09, .12, .09]);
+  add(h, geo.s, C.skin, [0, 0, 0], [.25, .26, .24]);
+  add(h, geo.s, C.hair, [0, .05, -.06], [.255, .22, .22]);
+  add(h, geo.s, '#E8A587', [0, -.03, .24], [.05, .05, .05]);
+  for (const k of [-1, 1]) { add(h, geo.s, C.skin, [k * .25, 0, 0], [.05, .07, .04]); add(h, geo.s, '#F7A1A9', [k * .14, -.08, .19], [.05, .03, .02]); }
+  const e = new THREE.Group(); e.position.set(0, .04, .2); h.add(e); rig.eyes.push(e);
+  for (const k of [-1, 1]) { add(e, geo.s, '#1E1A1C', [k * .09, 0, 0], [.035, .045, .03]); add(e, geo.s, '#FFFFFF', [k * .09 + .01, .015, .025], [.012, .012, .008]); }
+  if (kind === 'zoo') {
+    add(h, geo.c, C.hat, [0, .17, 0], [.42, .04, .42]); add(h, geo.c, C.hat, [0, .27, 0], [.25, .2, .25]); add(h, geo.c, C.band, [0, .21, 0], [.26, .06, .26]);
+  } else if (kind === 'ice') {
+    add(h, geo.s, C.hat, [0, .1, 0], [.27, .23, .27]); add(h, geo.c, C.band, [0, .07, 0], [.275, .08, .275]); add(h, geo.s, '#FFFFFF', [0, .35, 0], [.08, .08, .08]);
+    for (const k of [-1, 1]) add(body, geo.s, C.hat, [k * .07, 1.56, .2], [.08, .06, .05]);
+  } else {
+    add(h, geo.c, C.hat, [0, .16, 0], [.5, .03, .5]); add(h, geo.c, C.hat, [0, .26, 0], [.24, .2, .24]); add(h, geo.c, C.band, [0, .2, 0], [.25, .05, .25]);
+    add(h, geo.s, '#5B3B22', [0, -.09, .22], [.12, .035, .05]);
+    const lan = new THREE.Group(); lan.position.set(0, -.7, .05); armR.add(lan);
+    add(lan, geo.c, '#2E2A26', [0, .14, 0], [.08, .03, .08]); add(lan, geo.c, '#2E2A26', [0, -.12, 0], [.09, .03, .09]);
+    add(lan, geo.c, G('#FFD98A'), [0, .01, 0], [.07, .24, .07]);
+    const l = new THREE.PointLight('#FFC97A', 1, 9, 2); l.position.y = .05; lan.add(l);
+  }
+  return { g, rig };
+}
+const SPOT_R = 5.6, SPOT_HALF = .74, CHASE_SPEED = 5.1, PATROL_SPEED = 2.1, LOSE_R = 10.5, LEASH = 15, SAFE_Y = 1.1;
+let guards = [], graceT = 0, blinkT = 0, markMats = null;
+const angDiff = (a, b) => ((b - a + PI) % TAU + TAU) % TAU - PI;
+function setZone(gd, chase) {
+  gd.mat.color.set(chase ? '#FF6B5A' : '#FFC83D'); gd.mat.opacity = chase ? .36 : .3;
+  gd.edge.color.set(chase ? '#E2453B' : '#E8A100');
+}
+function makeGuard(gd) {
+  markMats = markMats || { spot: new THREE.SpriteMaterial({ map: textTex('!', 128, 128, '#FFF4DC', '#E2553B', 96) }), lost: new THREE.SpriteMaterial({ map: textTex('?', 128, 128, '#FFF4DC', '#3478C6', 96) }) };
+  const k = makeKeeper(L.def.keeper), [x, z] = gd.pts[0], [x2, z2] = gd.pts[1];
+  k.g.position.set(x, 0, z); world.add(k.g);
+  const zone = new THREE.Group(); world.add(zone);
+  const mat = new THREE.MeshBasicMaterial({ color: '#FFC83D', transparent: true, opacity: .3, depthWrite: false });
+  const edge = new THREE.MeshBasicMaterial({ color: '#E8A100', transparent: true, opacity: .8, depthWrite: false });
+  const fill = new THREE.Mesh(new THREE.CircleGeometry(SPOT_R, 28, -PI / 2 - SPOT_HALF, SPOT_HALF * 2), mat);
+  const rim = new THREE.Mesh(new THREE.RingGeometry(SPOT_R - .14, SPOT_R, 28, 1, -PI / 2 - SPOT_HALF, SPOT_HALF * 2), edge);
+  for (const m of [fill, rim]) { m.rotation.x = -PI / 2; m.position.y = .07; m.renderOrder = 2; zone.add(m); }
+  const mark = new THREE.Sprite(markMats.spot); mark.scale.set(.7, .7, 1); mark.position.y = 2.7; mark.visible = false; k.g.add(mark);
+  const yaw = Math.atan2(x2 - x, z2 - z);
+  const g = { ...k, def: gd, zone, mat, edge, mark, i: 1, dir: 1, state: 'patrol', t: 0, high: 0, yaw, baseYaw: yaw, home: new V3((x + x2) / 2, 0, (z + z2) / 2) };
+  g.g.rotation.y = yaw; guards.push(g); return g;
+}
+function moveGuard(p, tx, tz, sp, dt) {
+  const dx = tx - p.x, dz = tz - p.z, d = Math.hypot(dx, dz);
+  if (d < 1e-3) return { d: 0, yaw: null };
+  const st = Math.min(d, sp * dt), nx = p.x + dx / d * st, nz = p.z + dz / d * st;
+  if (L.hazards.some(h => nx > h.minX - .3 && nx < h.maxX + .3 && nz > h.minZ - .3 && nz < h.maxZ + .3)) return { d, yaw: Math.atan2(dx, dz), blocked: true };
+  p.x = nx; p.z = nz; pushOut(p, .4);
+  return { d, yaw: Math.atan2(dx, dz) };
+}
+function spotPlayer(gd) {
+  gd.state = 'chase'; gd.high = 0; gd.mark.material = markMats.spot; gd.mark.visible = true; setZone(gd, true);
+  sfx.whistle();
+  if (!L.flags.toldGuard) { L.flags.toldGuard = true; toast(`The ${L.def.keeperName} spotted you! Run away, or hop up on something high.`, 3400); }
+}
+function loseTrack(gd, quiet) {
+  gd.state = 'lost'; gd.t = 1.4; gd.baseYaw = gd.yaw; gd.mark.material = markMats.lost; gd.mark.visible = true; setZone(gd, false);
+  if (!quiet && mode === 'play') sfx.phew();
+}
+function caughtBy(gd) {
+  graceT = 2.4; blinkT = 2.4; sfx.lose();
+  emit(P.x, 1, P.z, 26, { colors: ['#FFFFFF', '#FFE27A', '#FFB38A'], speed: 3, up: 3, life: .7, size: .3, grav: 4 });
+  const r = gd.def.respawn; P.x = r[0]; P.z = r[1]; P.y = 0; P.vy = 0; walkTarget = null; trail.length = 0;
+  for (const f of followers) if (!f.def.fly) { f.g.position.x = r[0] + rand(-1.5, 1.5); f.g.position.z = r[1] + rand(1, 2.5); }
+  for (const o of guards) if (o.state === 'chase') loseTrack(o, true);
+  toast(`Caught! The ${L.def.keeperName} carried you back. Sneak by when they look away.`, 3400);
+  updateCamera(0, true);
+}
+function updateGuards(dt) {
+  if (graceT > 0) graceT -= dt;
+  for (const gd of guards) {
+    const p = gd.g.position, dx = P.x - p.x, dz = P.z - p.z, dist = Math.hypot(dx, dz);
+    let moving = false, rate = 1, r = null;
+    if (mode !== 'play' && gd.state === 'chase') loseTrack(gd, true);
+    if (mode === 'play' && graceT <= 0 && gd.state !== 'chase' && P.y < SAFE_Y && dist < SPOT_R) {
+      if (Math.abs(angDiff(gd.yaw, Math.atan2(dx, dz))) < SPOT_HALF || dist < 1.3) spotPlayer(gd);
+    }
+    if (gd.state === 'patrol') {
+      const [tx, tz] = gd.def.pts[gd.i];
+      r = moveGuard(p, tx, tz, PATROL_SPEED, dt); moving = true; rate = .55;
+      if (r.d < .08) {
+        gd.state = 'pause'; gd.t = 1.6; gd.baseYaw = gd.yaw; moving = false;
+        gd.i += gd.dir; if (gd.i >= gd.def.pts.length || gd.i < 0) { gd.dir *= -1; gd.i += 2 * gd.dir; }
+      }
+    } else if (gd.state === 'pause') {
+      gd.t -= dt; gd.yaw = gd.baseYaw + Math.sin((1.6 - gd.t) / 1.6 * TAU) * .8;
+      if (gd.t <= 0) { gd.state = 'patrol'; const [tx, tz] = gd.def.pts[gd.i]; gd.baseYaw = Math.atan2(tx - p.x, tz - p.z); }
+    } else if (gd.state === 'chase') {
+      r = moveGuard(p, P.x, P.z, CHASE_SPEED, dt); moving = !r.blocked; rate = 1.3;
+      gd.high = P.y >= SAFE_Y ? gd.high + dt : 0;
+      gd.mark.position.y = 2.7 + Math.abs(Math.sin(time * 9)) * .15;
+      if (dist < .85 && P.y < 1) caughtBy(gd);
+      else if (dist > LOSE_R || p.distanceTo(gd.home) > LEASH || gd.high > 2.2) loseTrack(gd);
+    } else if (gd.state === 'lost') {
+      gd.t -= dt; gd.yaw = gd.baseYaw + Math.sin((1.4 - gd.t) * 5) * .6;
+      if (gd.t <= 0) { gd.state = 'patrol'; gd.mark.visible = false; gd.mark.position.y = 2.7; }
+    }
+    if (r && r.yaw !== null && !r.blocked && (gd.state === 'patrol' || gd.state === 'chase')) gd.yaw = lerpAngle(gd.yaw, r.yaw, 1 - Math.exp(-dt * 7));
+    gd.g.rotation.y = gd.yaw;
+    gd.zone.position.set(p.x, 0, p.z); gd.zone.rotation.y = gd.yaw;
+    animateRig(gd, dt, moving, rate);
+  }
+}
+
 /* ---------- portraits ---------- */
 const portraits = {};
 function makePortraits() {
@@ -863,6 +998,8 @@ const LEVELS = [
     doneText: (who, t) => `The ${who} and friends made it out of Sunny Hill Zoo in ${t}. But wait... where is that snow truck going?`,
     theme: { sky: ['#86BCEB', '#FFD6A5', '#F59E6B'], fog: '#FFD6A5', fogNear: 40, fogFar: 105, hemi: ['#FFF3E0', '#6E9455', .72], sun: ['#FFE0B5', .9], sunOff: [-14, 28, 12], dust: '#D9C29A' },
     endZ: -135, exitZ: -121.5,
+    keeper: 'zoo', keeperName: 'zookeeper',
+    guards: [{ pts: [[-5.4, -37.6], [7.6, -37.6]], respawn: [0, -32.4] }, { pts: [[-7.4, -66], [5.4, -66]], respawn: [0, -57.6] }],
     build() {
       plane(100, 290, 0, -62, 0, '#8CBF68', 'grass', 5);
       plane(6, 126, 0, -57, .01, '#EBCF98', 'path', 4);
@@ -1011,6 +1148,8 @@ const LEVELS = [
     doneText: (who, t) => `The ${who} and friends slid out of Frosty Ice Park in ${t}. Look, a farm truck heading toward the woods. Hop on!`,
     theme: { sky: ['#6FAEE5', '#DCEBF7', '#B9D3EA'], fog: '#DDEBF6', fogNear: 35, fogFar: 100, hemi: ['#FFFFFF', '#93AFC9', .78], sun: ['#FFFFFF', .72], sunOff: [-16, 30, 10], dust: '#FFFFFF', snow: true },
     endZ: -110, exitZ: -97.5,
+    keeper: 'ice', keeperName: 'park ranger',
+    guards: [{ pts: [[-6, -36.6], [5.6, -36.6]], respawn: [0, -32] }, { pts: [[-5.6, -71], [6, -71]], respawn: [0, -58.6] }],
     build() {
       plane(100, 260, 0, -55, 0, '#EEF3F8', 'snow', 6);
       plane(6, 104, 0, -45, .01, '#D2E2EE', 'path', 4);
@@ -1154,6 +1293,8 @@ const LEVELS = [
     doneText: (who, t) => `The ${who} made it home to the Whispering Woods in ${t}, with a whole crew of new friends. The end!`,
     theme: { sky: ['#0E1638', '#2B3A6B', '#3B2F55'], fog: '#233061', fogNear: 26, fogFar: 88, hemi: ['#AFC2FF', '#2A3A2A', .62], sun: ['#C9D6FF', .55], sunOff: [-12, 30, -14], dust: '#8E7B63', night: true },
     endZ: -102, exitZ: -91,
+    keeper: 'farm', keeperName: 'farmer',
+    guards: [{ pts: [[-5.4, -44], [8.4, -44]], respawn: [0, -33.6] }, { pts: [[-5.4, -69.6], [9, -69.6]], respawn: [0, -55] }],
     build() {
       plane(100, 250, 0, -50, 0, '#4E7A45', 'grass', 5);
       plane(6, 104, 0, -45, .01, '#8E6B48', 'path', 4);
@@ -1319,7 +1460,7 @@ function buildLevel(i) {
   const def = LEVELS[i];
   if (world) scene.remove(world);
   world = new THREE.Group(); scene.add(world);
-  colliders = []; npcs = []; followers = []; helpers = []; trail = []; tweens = []; parts.length = 0;
+  colliders = []; npcs = []; followers = []; helpers = []; trail = []; tweens = []; guards = []; parts.length = 0; graceT = blinkT = 0;
   L = { def, obs: {}, pens: {}, flags: {}, hazards: [], fades: [], movers: [], clouds: [], avoid: [], items: [], stars: [], starsGot: 0, run: null, open: false, endZ: def.endZ };
   camFocus = null; shakeT = 0;
   applyTheme(def.theme);
@@ -1338,6 +1479,7 @@ function buildLevel(i) {
   world.add(player.g);
   P = { x: 0, y: 0, z: 3, vy: 0, ground: true, coyote: 0, jumpBuf: 0, face: PI, squash: 0, dustT: 0 };
   player.g.position.set(0, 0, 3); player.g.rotation.y = PI;
+  for (const gd of def.guards || []) makeGuard(gd);
   if (def.afterBuild) def.afterBuild();
 }
 
@@ -1348,16 +1490,16 @@ function groundAt(x, z, y) {
   for (const c of colliders) if (c.on && c.top <= y + STEP && x > c.minX - .2 && x < c.maxX + .2 && z > c.minZ - .2 && z < c.maxZ + .2) g = Math.max(g, c.top);
   return g;
 }
-function pushOut() {
+function pushOut(o = P, R = RAD) {
   for (const c of colliders) {
-    if (!c.on || c.top <= P.y + STEP) continue;
-    const cx = clamp(P.x, c.minX, c.maxX), cz = clamp(P.z, c.minZ, c.maxZ);
-    const dx = P.x - cx, dz = P.z - cz, d2 = dx * dx + dz * dz;
-    if (d2 >= RAD * RAD) continue;
-    if (d2 > 1e-8) { const d = Math.sqrt(d2); P.x = cx + dx / d * RAD; P.z = cz + dz / d * RAD; }
+    if (!c.on || c.top <= o.y + STEP) continue;
+    const cx = clamp(o.x, c.minX, c.maxX), cz = clamp(o.z, c.minZ, c.maxZ);
+    const dx = o.x - cx, dz = o.z - cz, d2 = dx * dx + dz * dz;
+    if (d2 >= R * R) continue;
+    if (d2 > 1e-8) { const d = Math.sqrt(d2); o.x = cx + dx / d * R; o.z = cz + dz / d * R; }
     else {
-      const pl = P.x - c.minX, pr = c.maxX - P.x, pb = P.z - c.minZ, pf = c.maxZ - P.z, m = Math.min(pl, pr, pb, pf);
-      if (m === pl) P.x = c.minX - RAD; else if (m === pr) P.x = c.maxX + RAD; else if (m === pb) P.z = c.minZ - RAD; else P.z = c.maxZ + RAD;
+      const pl = o.x - c.minX, pr = c.maxX - o.x, pb = o.z - c.minZ, pf = c.maxZ - o.z, m = Math.min(pl, pr, pb, pf);
+      if (m === pl) o.x = c.minX - R; else if (m === pr) o.x = c.maxX + R; else if (m === pb) o.z = c.minZ - R; else o.z = c.maxZ + R;
     }
   }
 }
@@ -1557,7 +1699,7 @@ async function talkTo(n) {
   const won = await runChallenge(n);
   if (won) { await dialog(n, n.def.win, [{ label: 'Thank you!', v: 1 }]); await helperAction(n); }
   else await dialog(n, n.def.lose, [{ label: 'OK', v: 1 }]);
-  mode = 'play'; clearInput();
+  mode = 'play'; clearInput(); graceT = Math.max(graceT, 1.5);
 }
 function startCollect(n) {
   const c = n.def.challenge;
@@ -1574,7 +1716,7 @@ async function endCollect(ok) {
   mode = 'talk'; clearInput(); $('#prompt').hidden = true;
   if (ok) { sfx.win(); await dialog(n, n.def.win, [{ label: 'Thank you!', v: 1 }]); await helperAction(n); }
   else { sfx.lose(); n.state = 'idle'; await dialog(n, n.def.lose, [{ label: 'OK', v: 1 }]); }
-  mode = 'play'; clearInput(); updateGoal();
+  mode = 'play'; clearInput(); updateGoal(); graceT = Math.max(graceT, 1.5);
 }
 function join(n) { n.state = 'follow'; followers.push(n); emit(n.g.position.x, 2, n.g.position.z, 30, { colors: CONFETTI, speed: 3, up: 5, life: 1.2, size: .2, grav: 7 }); }
 async function helperAction(n) {
@@ -1879,7 +2021,7 @@ function startLevel() {
   try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); actx.resume(); } catch (_) { actx = null; }
   for (const id of ['#title', '#win', '#dialog', '#chal']) $(id).hidden = true;
   $('#hud').hidden = false; $('#timer').hidden = true;
-  mode = 'play'; startTime = performance.now(); clearInput();
+  mode = 'play'; startTime = performance.now(); clearInput(); graceT = 1.5;
   updateGoal(); renderCrew(); updateStars(); updateCamera(0, true);
   toast(L.def.startToast);
 }
@@ -1958,7 +2100,8 @@ function loop(now) {
   if (world) {
     if (L.def.update) L.def.update(dt);
     if (mode === 'play') updatePlayer(dt); else if (player) { animateRig(player, dt, false); if (mode === 'won') player.g.position.y = Math.max(0, Math.sin(time * 6)) * .4 + P.y; }
-    updateNPCs(dt); updateTweens(dt); updatePickups(dt); updateCamera(dt);
+    updateNPCs(dt); updateGuards(dt); updateTweens(dt); updatePickups(dt); updateCamera(dt);
+    if (player) { if (blinkT > 0) blinkT -= dt; player.g.visible = blinkT <= 0 || Math.floor(time * 12) % 2 === 0; }
     for (const c of L.clouds) { c.position.x += dt * .8; if (c.position.x > 80) c.position.x = -80; }
     if (L.def.theme.snow) { const n = Math.random() < .7 ? 2 : 1; for (let i = 0; i < n; i++) emit(camera.position.x + rand(-18, 18), rand(8, 13), camera.position.z - rand(2, 34), 1, { color: '#FFFFFF', speed: .3, up: 0, vx: .4, grav: 1.4, drag: .9, life: 6, size: .13, alpha: .9 }); }
     TEX.water.offset.x += dt * .025; TEX.water.offset.y += dt * .012;
@@ -1972,7 +2115,7 @@ function loop(now) {
   renderer.render(scene, camera);
 }
 
-if (DEV) window.__zb = { get mode() { return mode; }, get P() { return P; }, get L() { return L; }, get helpers() { return helpers.length; }, get npcs() { return npcs.map(n => n.def.id + ':' + n.state); }, levelIdx: () => levelIdx, build: i => { buildLevel(i); startLevel(); }, talk: () => talkTo(nearestNPC()), key: k => { tapAt[k] = performance.now(); } };
+if (DEV) window.__zb = { get mode() { return mode; }, get P() { return P; }, get L() { return L; }, get helpers() { return helpers.length; }, get npcs() { return npcs.map(n => n.def.id + ':' + n.state); }, levelIdx: () => levelIdx, build: i => { buildLevel(i); startLevel(); }, talk: () => talkTo(nearestNPC()), key: k => { tapAt[k] = performance.now(); }, get guards() { return guards; }, get grace() { return graceT; } };
 (async () => {
   try { await Promise.race([document.fonts.load('600 40px Fredoka'), sleep(1500)]); } catch (_) {}
   makePortraits();

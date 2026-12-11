@@ -21,6 +21,8 @@ A 3D kids' adventure game that runs in the browser. Pick a fox, a bunny or a rac
 - **Ollie the owl**: Firefly Catch
 - **Honey the bear**: find berries on the hay bales
 
+Watch out for the keepers! A zookeeper, a park ranger and a farmer patrol each level. If you step into their yellow lookout zone they chase you. Run far enough away, or hop up on a crate or hay bale, and they give up. If they catch you, they carry you back to the start of that area.
+
 Every level hides three gold stars. Progress is saved in the browser, and finishing a level unlocks the next one.
 
 Play it at https://kyleaddis.com/zoo-breakout/
