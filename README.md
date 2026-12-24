@@ -35,4 +35,16 @@ Play it at https://kyleaddis.com/zoo-breakout/
 
 ## Notes
 
-It's a single `index.html` file that uses Three.js r128 from a CDN, with no build step. Add `#dev` to the URL to get a "Win (test)" button in challenges and a P key that jumps to the next animal, and to unlock every level.
+The game is `index.html` plus two model files in `assets/`, with no build step. It uses Three.js r128 from a CDN and a copy of its GLTFLoader in `vendor/`. The models load over HTTP, so opening `index.html` straight from disk won't work. To run it locally, start `python3 -m http.server` in this folder and open http://localhost:8000.
+
+Add `#dev` to the URL to get a "Win (test)" button in challenges and a P key that jumps to the next animal, and to unlock every level.
+
+## Models
+
+Every animal, keeper and prop is made in Blender by the Python scripts in `tools/blender/`:
+
+- `animals.py` and `props.py` describe the models
+- `kit.py` is the modelling toolkit: it sculpts smooth shapes, paints them and bakes in soft shading
+- `./tools/blender/build.sh` rebuilds everything, and `./tools/blender/build.sh props barn` rebuilds one prop
+
+You need Blender 5 on your PATH to rebuild them, but not to play or change the game.
