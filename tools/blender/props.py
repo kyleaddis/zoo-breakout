@@ -374,9 +374,10 @@ def swing():
         for x in (-.45, .45): A.add('root', cylm((x * 1.35, 0, z * 1.05), (x * .1, 3.15, z), .085, .07, 8, .015), w)
         A.add('root', boxm((0, 1.5, z * 1.02), (.75, .1, .1), .02), wood('#A9754A', 'x'))
     A.add('root', cylm((0, 3.15, -1.75), (0, 3.15, 1.75), .1, None, 10, .02), wood('#8E603C', 'z'))
-    A.add('root', tube([(0, 3.1, -.35), (0, 1.55, -.35)], .025, 6), '#E8D6AC'); A.add('root', tube([(0, 1.12 + .4 * math.sin(a), -.35 + .4 * math.cos(a)) for a in np.linspace(0, math.tau, 21)[:-1]], .125, 9, True), paint('#3E3C45', grain=.12))
-    for i in range(6): a = i * 1.05; A.field('root', chain([(.03 * math.cos(a), 2.75, .75 + .03 * math.sin(a)), (.13 * math.cos(a), 2.6, .75 + .13 * math.sin(a)), (.14 * math.cos(a), 2.42, .75 + .14 * math.sin(a))], [.025, .05, .02], .02), paint('#FFD93B', ('#7A5A20', half('y', 2.43), .015)), 60, 22)
-    A.add('root', tube([(0, 3.1, .75), (0, 2.72, .75)], .025, 6), '#E8D6AC'); return A
+    A.node('tire', (0, 3.15, -.35)); A.node('bananas', (0, 3.15, .75))
+    A.add('tire', tube([(0, 3.1, -.35), (0, 1.55, -.35)], .025, 6), '#E8D6AC'); A.add('tire', tube([(0, 1.12 + .4 * math.sin(a), -.35 + .4 * math.cos(a)) for a in np.linspace(0, math.tau, 21)[:-1]], .125, 9, True), paint('#3E3C45', grain=.12))
+    for i in range(6): a = i * 1.05; A.field('bananas', chain([(.03 * math.cos(a), 2.75, .75 + .03 * math.sin(a)), (.13 * math.cos(a), 2.6, .75 + .13 * math.sin(a)), (.14 * math.cos(a), 2.42, .75 + .14 * math.sin(a))], [.025, .05, .02], .02), paint('#FFD93B', ('#7A5A20', half('y', 2.43), .015)), 60, 22)
+    A.add('bananas', tube([(0, 3.1, .75), (0, 2.72, .75)], .025, 6), '#E8D6AC'); return A
 
 
 def truck(name, snow):
